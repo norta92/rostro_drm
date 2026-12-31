@@ -8,6 +8,7 @@ pub struct Vec3 {
     pub z: f32,
 }
 
+#[derive(Clone, Copy, Default)]
 pub struct ProjectedPoint {
     pub x: f32,
     pub y: f32,
@@ -18,7 +19,9 @@ pub struct MaskMesh {
     base_verts: Vec<Vec3>,
     work_verts: Vec<Vec3>,
     mirror: Vec<usize>,
-    pupil_radius: f32,
+    pub pupils: [f32; 2],
+    pub camera_dist: f32,
+    pub yaw: f32,
     pub edges: Vec<(usize, usize, bool)>,
 }
 
@@ -210,8 +213,6 @@ impl MaskMesh {
         ];
 
         let half_edges: &[(usize, usize, bool)] = &[
-            (32, 33, true),
-            (33, 34, true),
             (0, 10, true),
             (10, 24, true),
             (24, 25, true),
@@ -223,20 +224,12 @@ impl MaskMesh {
             (1, 11, true),
             (11, 12, true),
             (12, 13, true),
-            (14, 15, true),
-            (15, 16, true),
-            (16, 17, true),
-            (17, 14, true),
             (1, 2, true),
             (2, 3, true),
             (3, 4, true),
             (3, 18, true),
             (4, 18, true),
             (2, 18, true),
-            (5, 30, true),
-            (30, 20, true),
-            (20, 31, true),
-            (31, 6, true),
             (20, 21, true),
             (21, 22, true),
             (22, 7, true),
@@ -321,16 +314,18 @@ impl MaskMesh {
             base_verts: verts,
             work_verts,
             mirror: mirror_map,
-            pupil_radius: 4.0,
+            pupils: [4.0; 2],
+            camera_dist: 2.4,
+            yaw: 0.,
             edges,
         }
     }
 
-    pub fn point_radius(&self, index: usize) -> f32 {
-        if index == 35 || index == self.mirror[35] {
-            self.pupil_radius
+    pub fn side_index(&self, side: usize, index: usize) -> usize {
+        if side == 0 {
+            index
         } else {
-            2.2
+            self.mirror[index]
         }
     }
 
@@ -339,7 +334,7 @@ impl MaskMesh {
         width: f32,
         height: f32,
         pose: &AvatarState,
-    ) -> Vec<ProjectedPoint> {
+    ) -> [ProjectedPoint; 62] {
         let AvatarState {
             yaw,
             pitch,
@@ -351,8 +346,11 @@ impl MaskMesh {
             offset_y,
             ..
         } = *pose;
-        let camera_dist = 2.40_f32 + (1.0 - visibility) * 1.40;
-        let fov = width.min(height) * 0.90;
+        // Las coordenadas Y negativas están más cerca de la cámara.
+        let camera_dist = 2.40 + (1.0 - visibility) * 1.40 - pose.depth * 0.45;
+        self.camera_dist = camera_dist;
+        self.yaw = yaw;
+        let fov = width.min(height) * 1.12;
         let (cy, sy) = (yaw.cos(), yaw.sin());
         let (cx, sx) = (pitch.cos(), pitch.sin());
         let (cz, sz) = (roll.cos(), roll.sin());
@@ -360,21 +358,25 @@ impl MaskMesh {
         self.work_verts.copy_from_slice(&self.base_verts);
 
         // Índices de la media cara. El vértice 6 es la línea entre ambos labios.
-        self.pupil_radius = (width.min(height) * 0.008).clamp(3.0, 9.0) * (1.0 - pose.blink);
         let face = &mut self.work_verts;
         // Ambos párpados se encuentran sobre la línea de las comisuras del ojo.
-        for side in [1.0, -1.0] {
+        for (eye, side) in [1.0, -1.0].into_iter().enumerate() {
+            let blink = pose.blink.max(pose.wink * side);
             let index = |i: usize| if side > 0.0 { i } else { self.mirror[i] };
             let mid = (face[index(14)].z + face[index(16)].z) * 0.5;
-            let aperture = (1.0 + pose.lids * 0.52) * (1.0 - pose.blink);
+            let aperture = (1.0 + pose.lids * 0.45 - pose.smile * 0.17) * (1.0 - blink);
+            self.pupils[eye] = (fov * 0.024 / (camera_dist - 0.23)) * aperture.min(1.);
             for i in [15, 17] {
                 let lid = &mut face[index(i)];
                 lid.z = mid + (lid.z - mid) * aperture;
-                lid.y = -0.23 + (lid.y + 0.23) * (1.0 - pose.blink);
+                lid.y = -0.20 + (lid.y + 0.20) * (1.0 - blink);
             }
             let pupil = &mut face[index(35)];
-            pupil.x += pose.gaze_x * 0.063 * (1.0 - pose.blink);
-            pupil.z = mid + pose.gaze_y * 0.032 * aperture;
+            pupil.x += pose.gaze_x * 0.055 * (1.0 - blink);
+            pupil.y += side * pose.gaze_x * 0.02;
+            pupil.z = mid + pose.gaze_y * 0.021 * aperture;
+            face[index(19)].z += pose.smile * 0.044;
+            face[index(21)].z += pose.smile * 0.046;
             let asym = side * pose.asymmetry;
             face[index(32)].z += pose.brow * 0.093 + asym * 0.045;
             face[index(32)].x -= pose.brow.min(0.0).abs() * 0.034;
@@ -408,41 +410,79 @@ impl MaskMesh {
             face[self.mirror[jaw]].z -= mouth_open * 0.045;
         }
 
-        let center_y = height * 0.5 + offset_y * (height * 0.25);
+        let center_y = height * 0.5 + offset_y * (height * 0.16);
+        let center_x = width * 0.5 + pose.offset_x * width * 0.22;
 
-        self.work_verts
-            .iter()
-            .map(|v| {
-                // Roll (eje Z pantalla / Y local frontal)
-                let xr = v.x * cz - v.z * sz;
-                let zr = v.x * sz + v.z * cz;
-                let yr = v.y;
+        // 36 vértices de base y 26 reflejados, sin asignaciones por cuadro.
+        let mut points = std::array::from_fn(|index| {
+            let v = self.work_verts[index];
+            // Roll (eje Z pantalla / Y local frontal)
+            let xr = v.x * cz - v.z * sz;
+            let zr = v.x * sz + v.z * cz;
+            let yr = v.y;
 
-                // Yaw
-                let x1 = xr * cy - yr * sy;
-                let y1 = xr * sy + yr * cy;
-                let z1 = zr;
+            // Yaw
+            let x1 = xr * cy - yr * sy;
+            let y1 = xr * sy + yr * cy;
+            let z1 = zr;
 
-                // Pitch
-                let y2 = y1 * cx - z1 * sx;
-                let z2 = y1 * sx + z1 * cx;
+            // Pitch
+            let y2 = y1 * cx - z1 * sx;
+            let z2 = y1 * sx + z1 * cx;
 
-                let z_cam = (camera_dist - y2).max(0.2);
-                let scale = fov / z_cam;
+            let z_cam = (camera_dist + y2).max(0.2);
+            let scale = fov / z_cam;
 
-                ProjectedPoint {
-                    x: width * 0.5 + x1 * scale,
-                    y: center_y - z2 * scale,
-                    z_cam,
-                }
-            })
-            .collect()
+            ProjectedPoint {
+                x: center_x + x1 * scale,
+                y: center_y - z2 * scale,
+                z_cam,
+            }
+        });
+        // Al combinar acercamiento, inclinación y desplazamiento, conservar el mentón en cuadro.
+        if pose.depth > 0. || pose.offset_x != 0. || offset_y != 0. {
+            let (mut left, mut right, mut top, mut bottom) = (0_f32, 0_f32, 0_f32, 0_f32);
+            for point in &points {
+                left = left.max(5. - point.x);
+                right = right.max(point.x - width + 5.);
+                top = top.max(5. - point.y);
+                bottom = bottom.max(point.y - height + 5.);
+            }
+            for point in &mut points {
+                point.x += left - right;
+                point.y += top - bottom;
+            }
+        }
+        points
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wink_closes_only_one_eye_and_depth_preserves_visibility() {
+        let mut mesh = MaskMesh::new();
+        let rest = mesh.update_and_project(640., 640., &AvatarState::default());
+        let close = mesh.update_and_project(
+            640.,
+            640.,
+            &AvatarState {
+                wink: 1.,
+                depth: 0.65,
+                offset_x: 0.6,
+                ..Default::default()
+            },
+        );
+        assert_eq!(mesh.pupils[0], 0.);
+        assert!(mesh.pupils[1] > 0.);
+        assert_eq!(close[15].y, close[17].y);
+        assert!(close[mesh.mirror[15]].y < close[mesh.mirror[17]].y);
+        assert!(close[3].x > rest[3].x);
+        assert!(close[3].z_cam < close[25].z_cam);
+        assert!(close[9].y - close[0].y > rest[9].y - rest[0].y);
+    }
 
     #[test]
     fn eyes_blink_and_look_without_moving_lips() {

@@ -70,7 +70,7 @@ class LipTrack:
         return self.frames[int(seconds * self.FPS)]
 
 
-def play(path, emit, *, sink=None):
+def play(path, emit, *, sink=None, cancelled=None):
     """GStreamer consulta el avance real, incluyendo arranque y pausas de la salida."""
     import gi
     gi.require_version("Gst", "1.0")
@@ -93,6 +93,8 @@ def play(path, emit, *, sink=None):
         player.set_state(Gst.State.PLAYING)
         previous = -1
         while True:
+            if cancelled and cancelled():
+                raise InterruptedError
             msg = bus.timed_pop_filtered(Gst.SECOND // 120, Gst.MessageType.ERROR | Gst.MessageType.EOS)
             if msg:
                 if msg.type == Gst.MessageType.ERROR:

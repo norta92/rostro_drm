@@ -106,17 +106,18 @@ class LocalModel:
     def __exit__(self, *_):
         self.close()
 
-    def reply(self, messages):
+    def reply(self, messages, *, plain=False):
         try:
             data = self._request("/v1/chat/completions", {
                 "messages": messages,
                 "max_tokens": 150,
                 "temperature": 0.25,
-                "response_format": {"type": "json_schema", "json_schema": {
+                **({} if plain else {"response_format": {"type": "json_schema", "json_schema": {
                     "name": "turno", "strict": True, "schema": SCHEMA,
-                }},
+                }}}),
             })
-            return json.loads(data["choices"][0]["message"]["content"])
+            content = data["choices"][0]["message"]["content"]
+            return content if plain else json.loads(content)
         except (KeyError, TypeError, IndexError, ValueError, http.client.HTTPException) as exc:
             raise RuntimeError("La IA local devolvió un turno incompleto.") from exc
 

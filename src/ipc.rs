@@ -1,4 +1,4 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixDatagram;
@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 pub const SOCKET_PATH: &str = "/tmp/rostro_ia.sock";
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct AvatarState {
     pub mouth_open: f32,
@@ -26,6 +26,9 @@ pub struct AvatarState {
     pub asymmetry: f32,
     pub brow: f32,
     pub blink: f32,
+    pub wink: f32,
+    pub offset_x: f32,
+    pub depth: f32,
     pub visibility: f32,
     pub offset_y: f32,
     pub state: String,
@@ -50,6 +53,9 @@ impl Default for AvatarState {
             asymmetry: 0.0,
             brow: 0.0,
             blink: 0.0,
+            wink: 0.0,
+            offset_x: 0.0,
+            depth: 0.0,
             visibility: 1.0,
             offset_y: 0.0,
             state: "idle".to_string(),
@@ -74,6 +80,9 @@ impl AvatarState {
         self.roll += (target.roll - self.roll) * 0.10;
         self.smile += (target.smile - self.smile) * 0.12;
         self.blink = if stale { 0.0 } else { target.blink };
+        self.wink = if stale { 0.0 } else { target.wink };
+        self.offset_x += (target.offset_x - self.offset_x) * 0.09;
+        self.depth += (target.depth - self.depth) * 0.09;
         self.gaze_x += (target.gaze_x - self.gaze_x) * 0.58;
         self.gaze_y += (target.gaze_y - self.gaze_y) * 0.58;
         self.brow += (target.brow - self.brow) * 0.38;
@@ -129,6 +138,9 @@ pub fn spawn_ipc_listener(shared: Arc<Mutex<AvatarState>>) {
                             guard.asymmetry = parsed.asymmetry.clamp(-1.0, 1.0);
                             guard.brow = parsed.brow.clamp(-1.0, 1.0);
                             guard.blink = parsed.blink.clamp(0.0, 1.0);
+                            guard.wink = parsed.wink.clamp(-1.0, 1.0);
+                            guard.offset_x = parsed.offset_x.clamp(-1.0, 1.0);
+                            guard.depth = parsed.depth.clamp(-1.0, 1.0);
                             guard.visibility = parsed.visibility.clamp(0.0, 1.0);
                             guard.offset_y = parsed.offset_y.clamp(-1.0, 1.0);
                             if !parsed.state.is_empty() {
