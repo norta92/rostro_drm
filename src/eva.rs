@@ -400,6 +400,35 @@ mod tests {
     }
 
     #[test]
+    fn short_commands_change_the_pose_without_asking_the_model() {
+        let start = Instant::now();
+        let pose = |command: &str| {
+            let mut session = Session::new(start);
+            session.event(heard("Eva"), start);
+            assert!(session.event(heard(command), start).is_none(), "{command}");
+            assert_eq!(session.phase, Phase::Listening(start));
+            session.frame(start + Duration::from_millis(400))
+        };
+        for command in ["girar", "girá", "girate", "gira the"] {
+            assert!(pose(command).yaw > 0.7);
+        }
+        assert!(pose("girar a la izquierda").yaw < -0.7);
+        assert!(pose("perfil").yaw > 1.3);
+        assert!(pose("perfil izquierdo").yaw < -1.3);
+        let doubt = pose("duda");
+        assert!(doubt.asymmetry > 0.8 && doubt.roll < -0.2);
+        for command in ["sorpresa", "sopresa", "hache cara de sorpresa"] {
+            let surprise = pose(command);
+            assert!(surprise.lids > 0.7 && surprise.mouth_open > 0.6);
+        }
+        let mut session = Session::new(start);
+        let result = session
+            .event(heard("Eva, qué significa duda"), start)
+            .unwrap();
+        assert_eq!(result["ask"], "qué significa duda");
+    }
+
+    #[test]
     fn gesture_commands_are_atomic_and_do_not_swallow_questions() {
         let now = Instant::now();
         let mut s = Session::new(now);

@@ -18,11 +18,13 @@ Para probar solo la animación con el micrófono del celular, prepará Rust, Vos
 | --- | --- |
 | «Eva, sonreí un poquito» | Levanta las comisuras, mueve las mejillas y entrecierra los ojos a media intensidad. |
 | «Eva, guiñame un ojo» | Cierra un párpado y acompaña el guiño con una sonrisa. |
-| «Eva, hacé cara de duda» o «Eva, sorprendete» | Cambia cejas, mirada, inclinación y apertura de la boca. |
+| «Eva, duda» o «Eva, hacé cara de duda» | Levanta una ceja, desvía la mirada e inclina la cabeza. |
+| «Eva, sorpresa» o «Eva, sorprendete» | Abre los ojos y la boca y levanta las cejas. |
 | «Eva, acercate y reíte» | Se acerca y anima una risa silenciosa con tres impulsos de mandíbula, cabeza y párpados. |
 | «Eva, asentí» o «Eva, negá con la cabeza» | Hace un movimiento breve y vuelve a la postura previa. |
 | «Eva, mirá a la izquierda» o «Eva, girá a la derecha» | Orienta la mirada o gira la cabeza hacia ese lado de la pantalla. |
-| «Eva, ponete de perfil» o «Eva, de frente» | Gira unos 80 grados o recupera la postura central. |
+| «Eva, girar» o «Eva, girar a la izquierda» | Gira unos 46 grados. Sin dirección, gira a la derecha de la pantalla. |
+| «Eva, perfil», «Eva, perfil izquierdo» o «Eva, de frente» | Gira unos 80 grados hacia la derecha o la izquierda, o recupera la postura central. |
 | «Eva, correte a la izquierda», «subí», «bajá», «acercate» o «alejate» | Cambia la posición o la distancia y conserva la postura mientras sigue activa. |
 | «Eva, sonreí y quedate así» o «Eva, volvé al centro» | Sostiene la sonrisa mientras escucha o restablece la pose. |
 

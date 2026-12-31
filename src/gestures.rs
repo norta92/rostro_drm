@@ -98,9 +98,14 @@ impl Gestures {
         // Variantes de voseo transcritas por Vosk español, solo como órdenes completas.
         let action = match action {
             "guiñaba un ojo" => "guiña un ojo",
-            "bonete de perfil" => "ponete de perfil",
+            "bonete de perfil" | "perfil" | "gira de perfil" | "girate de perfil"
+            | "girar de perfil" | "girar perfil" => "ponete de perfil",
+            "perfil izquierdo" => "perfil a la izquierda",
+            "perfil derecho" => "perfil a la derecha",
+            "gira" | "girar" | "girate" | "gira the" => "gira a la derecha",
             "volvi al centro" => "volve al centro",
             "hache cara de duda" => "hace cara de duda",
+            "hache cara de sorpresa" | "sopresa" => "sorpresa",
             other => other,
         };
         let expression = match action {
@@ -117,8 +122,12 @@ impl Gestures {
                 Expression::Wink(-1.)
             }
             "guiña el ojo derecho" => Expression::Wink(1.),
-            "cara de duda" | "hace cara de duda" | "levanta una ceja" => Expression::Doubt,
-            "sorprendete" | "cara de sorpresa" | "hace cara de sorpresa" => Expression::Surprise,
+            "duda" | "dudar" | "cara de duda" | "hace cara de duda" | "levanta una ceja" => {
+                Expression::Doubt
+            }
+            "sorpresa" | "sorprendete" | "cara de sorpresa" | "hace cara de sorpresa" => {
+                Expression::Surprise
+            }
             "asenti" | "asiente" | "deci que si con la cabeza" => Expression::Nod,
             "nega con la cabeza" | "deci que no con la cabeza" => Expression::Shake,
             "no sonrias" | "deja de reirte" | "para" | "basta" => Expression::Rest,
@@ -167,11 +176,11 @@ impl Gestures {
                                 p.gaze = sign * amount * 0.78;
                                 p.yaw = sign * amount * 0.24;
                             }
-                            "gira" | "girate" => {
+                            "gira" | "girate" | "girar" => {
                                 p.yaw = sign * amount * 0.8;
                                 p.gaze = 0.;
                             }
-                            "ponete de perfil" => {
+                            "ponete de perfil" | "perfil" | "de perfil" => {
                                 p.yaw = sign * 1.4;
                                 p.gaze = 0.;
                             }
