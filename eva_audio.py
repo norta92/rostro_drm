@@ -1,6 +1,6 @@
 """Adaptador local de audio para el supervisor Rust. Una línea JSON por evento."""
 import json
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 import os
 from pathlib import Path
 import selectors
@@ -103,9 +103,9 @@ def microphone():
         ["pactl", "load-module", "module-null-sink", f"sink_name={sink}",
          "sink_properties=device.description=EvaUSB"], text=True).strip()
     try:
-        env = dict(os.environ, SDL_AUDIO_DRIVER="pulseaudio", PULSE_SINK=sink)
+        env = dict(os.environ, SDL_AUDIO_DRIVER="pulseaudio", SDL_VIDEO_DRIVER="dummy", PULSE_SINK=sink)
         with subprocess.Popen(
-            ["scrcpy", "--select-usb", "--no-video", "--no-control",
+            ["scrcpy", "--select-usb", "--no-video", "--no-window", "--no-control",
              "--audio-source=mic", "--require-audio", "--audio-codec=raw"],
             env=env, stdin=subprocess.DEVNULL, stdout=sys.stderr) as phone:
             try:
@@ -118,9 +118,10 @@ def microphone():
         subprocess.run(["pactl", "unload-module", module], check=True)
 
 
-def listen(model, voice, phone=None):
-    with selectors.DefaultSelector() as poll:
+def listen(model, voice):
+    with selectors.DefaultSelector() as poll, ExitStack() as capture:
         poll.register(sys.stdin, selectors.EVENT_READ)
+        phone = None
         mic = None
         pending = b""
         try:
@@ -144,7 +145,10 @@ def listen(model, voice, phone=None):
                                     mic.wait()
                                     mic.stdout.close()
                                     mic = None
+                                capture.close()
+                                phone = None
                                 if cmd["active"]:
+                                    phone = capture.enter_context(microphone())
                                     session = cmd["session"]
                                     rec = KaldiRecognizer(model, RATE)
                                     previous = ""
@@ -184,5 +188,5 @@ if __name__ == "__main__":
     SetLogLevel(-1)
     spanish = Model(str(Path(".eva/vosk-model-small-es-0.42").resolve()))
     conversation = nullcontext() if "--solo-gestos" in sys.argv else LocalModel()
-    with microphone() as phone, conversation as local:
-        listen(spanish, Playback(local), phone)
+    with conversation as local:
+        listen(spanish, Playback(local))

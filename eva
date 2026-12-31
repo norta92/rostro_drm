@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then
+    printf 'Uso: eva [--solo-gestos] [--cel | --local]\n'
+    printf 'En consola Linux, usa el Android USB autorizado o el micrófono predeterminado. Ctrl+C para salir.\n'
+    exit 0
+fi
+
+launcher=$(realpath -- "${BASH_SOURCE[0]}")
+cd -- "${launcher%/*}"
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+if [[ ! -x target/release/rostro_drm || ! -x .eva/bin/python || ! -d .eva/vosk-model-small-es-0.42 ]]; then
+    printf 'Falta preparar Eva en %s. Seguí la instalación del README.\n' "$PWD" >&2
+    exit 1
+fi
+if [[ ! $(tty 2>/dev/null) =~ ^/dev/tty[0-9]+$ ]]; then
+    printf 'Entrá a una consola Linux con Ctrl+Alt+F3 para usar eva.\n' >&2
+    exit 1
+fi
+
+input=auto
+args=(--eva)
+for option in "$@"; do
+    case "$option" in
+        --local) input=local ;;
+        --cel) input=cel ;;
+        --solo-gestos) args+=("$option") ;;
+        *) printf 'Opción desconocida: %s. Usá eva --help.\n' "$option" >&2; exit 2 ;;
+    esac
+done
+
+umask 077
+printf '\033[2J\033[H\033[?25l'
+trap 'printf "\033[?25h"' EXIT
+if [[ $input == auto ]] && command -v scrcpy >/dev/null && [[ $(timeout 3 adb -d get-state 2>/dev/null) == device ]]; then
+    input=cel
+fi
+if [[ $input == cel ]]; then
+    args+=(--cel)
+fi
+if ! ./target/release/rostro_drm "${args[@]}" 2>.eva/inicio.log; then
+    printf 'Eva se cerró. Revisá %s/.eva/inicio.log\n' "$PWD" >&2
+    exit 1
+fi

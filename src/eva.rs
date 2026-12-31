@@ -234,7 +234,7 @@ pub fn run(window: bool) -> io::Result<()> {
     audio.args(["-u", "eva_audio.py"]);
     for option in std::env::args().skip(2) {
         match option.as_str() {
-            "--cel" if window => {
+            "--cel" => {
                 audio.arg("--cel");
             }
             "--solo-gestos" => {

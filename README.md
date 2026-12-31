@@ -55,17 +55,20 @@ Usá un cable de datos. Con el teléfono desbloqueado, activá la depuración US
 
 ### Consola dedicada
 
-Iniciá sesión en una consola Linux con acceso a DRM/KMS y al audio de tu usuario. Probá primero `--eva` desde la carpeta del proyecto. Para iniciarla al entrar en `tty3`, podés agregar este bloque al perfil de Bash de tu usuario, ajustando la ruta del clon. Si el perfil ya inicia Eva, usá una sola entrada.
+Después de la instalación, registrá el comando desde la raíz del proyecto una vez. Usá una carpeta del PATH de tu usuario.
+
+```bash
+mkdir -p "$HOME/.local/bin"
+ln -s "$PWD/eva" "$HOME/.local/bin/eva"
+```
+
+Entrá a una consola Linux con Ctrl+Alt+F3, iniciá sesión y ejecutá **`eva`** desde cualquier carpeta. Requiere acceso a DRM/KMS y al audio de tu sesión. Al arrancar usa el Android autorizado por USB si lo detecta con ADB y encuentra scrcpy. En otro caso toma el micrófono predeterminado. Podés forzar la entrada con `eva --cel` o `eva --local`. Para usar gestos sin cargar el modelo de conversación ejecutá `eva --solo-gestos`.
+
+Para arrancar automáticamente después del login en tty3, agregá este bloque una sola vez a `~/.bash_profile`. Si ya tenés un selector de consolas, poné la llamada al lanzador en la rama de tty3.
 
 ```bash
 if [[ $(tty 2>/dev/null) == /dev/tty3 ]]; then
-    (
-        cd "$HOME/rostro_drm" || exit 1
-        umask 077
-        printf '\033[2J\033[H\033[?25l'
-        trap 'printf "\033[?25h"' EXIT
-        ./target/release/rostro_drm --eva 2>.eva/inicio.log
-    )
+    "$HOME/.local/bin/eva"
 fi
 ```
 
